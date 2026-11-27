@@ -552,10 +552,24 @@ async function adjustStock(id, delta) {
 async function deleteIngredient(id) {
   const ing = findIng(id);
   if (!ing) return;
-  if (!confirm(`Delete "${ing.name}" from inventory?`)) return;
 
   try {
-    await request(`/ingredients/${id}`, { method: 'DELETE' });
+    if (state.useLocalStorage) {
+      const db = readLocalDB();
+      db.ingredients = db.ingredients.filter((i) => i.id !== id);
+      db.menu = db.menu.map((m) => ({
+        ...m,
+        recipe: (m.recipe || []).filter((r) => r.ingredientId !== id)
+      }));
+      writeLocalDB(db);
+      state.draftRecipe = state.draftRecipe.filter((r) => r.ingredientId !== id);
+      await syncFromServer();
+      showBanner(`Deleted "${ing.name}".`);
+      return;
+    }
+
+    await request(`/ingredients/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    state.draftRecipe = state.draftRecipe.filter((r) => r.ingredientId !== id);
     await syncFromServer();
     showBanner(`Deleted "${ing.name}".`);
   } catch (err) {
@@ -619,10 +633,9 @@ async function handleAddMenuItem(e) {
 async function deleteMenuItem(id) {
   const item = state.menu.find((m) => m.id === id);
   if (!item) return;
-  if (!confirm(`Delete menu item "${item.name}"?`)) return;
 
   try {
-    await request(`/menu/${id}`, { method: 'DELETE' });
+    await request(`/menu/${encodeURIComponent(id)}`, { method: 'DELETE' });
     state.cart = state.cart.filter((c) => c.menuId !== id);
     await syncFromServer();
     showBanner(`Removed "${item.name}" from menu.`);
