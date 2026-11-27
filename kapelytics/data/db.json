@@ -1,0 +1,134 @@
+{
+  "adminPin": "12345",
+  "ingredients": [
+    {
+      "id": "ing-1",
+      "name": "Espresso Beans",
+      "stock": 1142,
+      "unit": "g",
+      "lowThreshold": 500
+    },
+    {
+      "id": "ing-2",
+      "name": "Fresh Whole Milk",
+      "stock": 4100,
+      "unit": "mL",
+      "lowThreshold": 1000
+    },
+    {
+      "id": "ing-3",
+      "name": "Vanilla Syrup",
+      "stock": 1170,
+      "unit": "mL",
+      "lowThreshold": 250
+    },
+    {
+      "id": "ing-4",
+      "name": "Caramel Drizzle",
+      "stock": 870,
+      "unit": "mL",
+      "lowThreshold": 200
+    },
+    {
+      "id": "ing-5",
+      "name": "Matcha Powder",
+      "stock": 580,
+      "unit": "g",
+      "lowThreshold": 150
+    },
+    {
+      "id": "ing-6",
+      "name": "12oz Paper Cups",
+      "stock": 131,
+      "unit": "pcs",
+      "lowThreshold": 30
+    }
+  ],
+  "menu": [
+    {
+      "id": "menu-1",
+      "name": "Iced Spanish Latte",
+      "category": "Coffee",
+      "price": 135,
+      "recipe": [
+        {
+          "ingredientId": "ing-1",
+          "qty": 18
+        },
+        {
+          "ingredientId": "ing-2",
+          "qty": 180
+        },
+        {
+          "ingredientId": "ing-6",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "menu-2",
+      "name": "Americano",
+      "category": "Coffee",
+      "price": 105,
+      "recipe": [
+        {
+          "ingredientId": "ing-1",
+          "qty": 18
+        },
+        {
+          "ingredientId": "ing-6",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "menu-3",
+      "name": "Caramel Macchiato",
+      "category": "Coffee",
+      "price": 150,
+      "recipe": [
+        {
+          "ingredientId": "ing-1",
+          "qty": 18
+        },
+        {
+          "ingredientId": "ing-2",
+          "qty": 160
+        },
+        {
+          "ingredientId": "ing-3",
+          "qty": 15
+        },
+        {
+          "ingredientId": "ing-4",
+          "qty": 15
+        },
+        {
+          "ingredientId": "ing-6",
+          "qty": 1
+        }
+      ]
+    },
+    {
+      "id": "menu-4",
+      "name": "Iced Matcha Latte",
+      "category": "Non-Coffee",
+      "price": 145,
+      "recipe": [
+        {
+          "ingredientId": "ing-5",
+          "qty": 10
+        },
+        {
+          "ingredientId": "ing-2",
+          "qty": 200
+        },
+        {
+          "ingredientId": "ing-6",
+          "qty": 1
+        }
+      ]
+    }
+  ],
+  "orders": []
+}

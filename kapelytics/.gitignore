@@ -1,0 +1,5 @@
+cd "C:\Users\Neo\Documents\G11-Websys-Files\GitHub---IT_3105_Group11_WebSys\kapelytics"
+@"
+node_modules/
+data/db.json
+"@ | Out-File -FilePath ".\.gitignore" -Encoding utf8
