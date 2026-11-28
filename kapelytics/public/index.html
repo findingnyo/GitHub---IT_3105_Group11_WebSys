@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Kapelytics — Local Cafe Inventory & POS Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -12,15 +15,15 @@
       <div class="brand-logo" aria-hidden="true">☕</div>
       <div>
         <h1>Kapelytics</h1>
-        <p>Local Cafe Inventory & POS Portal (₱ PHP)</p>
+        <p>Local Cafe Inventory & POS Portal</p>
       </div>
     </div>
 
     <div class="header-actions">
-      <div class="role-pill" role="tablist">
-        <button id="tabPos" class="role-btn active" type="button">Barista POS (User)</button>
-        <button id="tabAdmin" class="role-btn" type="button">Manager Portal (Admin)</button>
-      </div>
+      <select id="roleSelect" class="role-select" aria-label="Switch Portal Mode">
+        <option value="pos" selected>Barista POS (User)</option>
+        <option value="admin">Manager Portal (Admin)</option>
+      </select>
       <button id="resetDataBtn" class="reset-btn" type="button">Reset Sample Data</button>
     </div>
   </header>
@@ -36,7 +39,10 @@
       <div class="pos-grid">
         <div class="panel">
           <div class="panel-head">
-            <h2>Cafe Menu</h2>
+            <div>
+              <h2>Cafe Menu</h2>
+              <p class="subtext">Live servable counts calculated from raw ingredient stock</p>
+            </div>
             <div id="categoryTabs" class="cat-tabs">
               <button class="cat-btn active" data-cat="All" type="button">All</button>
               <button class="cat-btn" data-cat="Coffee" type="button">Coffee</button>
@@ -96,42 +102,53 @@
       </div>
 
       <div id="adminContent" class="hidden">
-        <!-- KPI CARDS -->
-        <div class="kpi-row">
-          <div class="panel kpi-card">
-            <span class="kpi-title">TOTAL REVENUE</span>
-            <strong id="kpiRevenue" class="kpi-num">₱0.00</strong>
-            <span class="kpi-note">From completed POS orders</span>
+        <!-- ADMIN SUB-NAVIGATION BAR -->
+        <div class="admin-subnav">
+          <div class="admin-tabs" role="tablist" aria-label="Manager Sections">
+            <button class="admin-tab-btn active" data-admin-tab="overview" type="button">
+              Overview & Sales
+            </button>
+            <button class="admin-tab-btn" data-admin-tab="ingredients" type="button">
+              Raw Ingredients
+              <span id="lowStockBadge" class="tab-badge hidden">0</span>
+            </button>
+            <button class="admin-tab-btn" data-admin-tab="menu" type="button">
+              Menu & Recipes
+            </button>
+            <button class="admin-tab-btn" data-admin-tab="security" type="button">
+              Security & PIN
+            </button>
           </div>
-          <div class="panel kpi-card">
-            <span class="kpi-title">TOTAL ORDERS COMPLETED</span>
-            <strong id="kpiOrders" class="kpi-num">0</strong>
-            <span class="kpi-note">Synced live with Barista POS</span>
-          </div>
-          <div class="panel kpi-card">
-            <span class="kpi-title">LOW STOCK ALERTS</span>
-            <strong id="kpiLowStock" class="kpi-num">0</strong>
-            <span class="kpi-note">Ingredients at or below threshold</span>
-          </div>
+
+          <button id="lockAdminBtn" class="btn-outline-sm" type="button">Lock Portal</button>
         </div>
 
-        <div class="panel pin-change-panel">
-        <div class="panel-head">
-          <h2>Manager PIN Security</h2>
-          <span class="subtext">Update the PIN required to open Manager Portal</span>
-        </div>
-            <form id="changePinForm" class="inline-add-form">
-            <input id="currentPinInput" type="password" inputmode="numeric" placeholder="Current PIN" required />
-            <input id="newPinInput" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="New PIN (4–8 digits)" required />
-            <input id="confirmPinInput" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="Confirm new PIN" required />
-          <button class="btn-caramel" type="submit">Update PIN</button>
-        </form>
+        <!-- TAB 1: OVERVIEW & SALES -->
+        <div id="adminTab-overview" class="admin-tab-panel">
+          <div class="kpi-row">
+            <div class="panel kpi-card">
+              <span class="kpi-title">TOTAL REVENUE</span>
+              <strong id="kpiRevenue" class="kpi-num">₱0.00</strong>
+              <span class="kpi-note">From completed POS orders</span>
+            </div>
+            <div class="panel kpi-card">
+              <span class="kpi-title">TOTAL ORDERS COMPLETED</span>
+              <strong id="kpiOrders" class="kpi-num">0</strong>
+              <span class="kpi-note">Synced live with Barista POS</span>
+            </div>
+            <div class="panel kpi-card">
+              <span class="kpi-title">LOW STOCK ALERTS</span>
+              <strong id="kpiLowStock" class="kpi-num">0</strong>
+              <span class="kpi-note">Ingredients at or below threshold</span>
+            </div>
+          </div>
 
-        <!-- TOP SELLING & RECENT TRANSACTIONS -->
-        <div class="mid-row">
           <div class="panel">
             <div class="panel-head">
-              <h2>Top-Selling Menu Items</h2>
+              <div>
+                <h2>Top-Selling Menu Items</h2>
+                <p class="subtext">Ranked by completed units sold across POS orders</p>
+              </div>
             </div>
             <div id="topSellingList" class="top-selling">
               <p class="subtext">No completed orders yet.</p>
@@ -142,7 +159,7 @@
             <div class="panel-head">
               <div>
                 <h2>Recent Sales Transactions</h2>
-                <p class="subtext">Voiding restores raw stock</p>
+                <p class="subtext">Voiding an order automatically restores its deducted raw ingredients</p>
               </div>
               <button id="clearHistoryBtn" class="btn-danger-pill" type="button">Clear History</button>
             </div>
@@ -165,85 +182,177 @@
           </div>
         </div>
 
-        <!-- RAW INGREDIENT INVENTORY -->
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Raw Ingredient Inventory</h2>
-            <span class="subtext">Live stock levels deducted automatically per sale</span>
+        <!-- TAB 2: RAW INGREDIENTS -->
+        <div id="adminTab-ingredients" class="admin-tab-panel hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Add Raw Ingredient</h2>
+                <p class="subtext">Register new coffee beans, syrups, milk, cups, or raw pastry dough</p>
+              </div>
+            </div>
+
+            <form id="addIngredientForm" class="structured-form grid-5">
+              <div class="form-field">
+                <label for="ingName">Ingredient Name</label>
+                <input id="ingName" type="text" placeholder="e.g., Oat Milk" required />
+              </div>
+              <div class="form-field">
+                <label for="ingStock">Initial Stock</label>
+                <input id="ingStock" type="number" step="any" min="0" placeholder="e.g., 2000" required />
+              </div>
+              <div class="form-field">
+                <label for="ingUnit">Unit</label>
+                <input id="ingUnit" type="text" placeholder="g, mL, pcs" required />
+              </div>
+              <div class="form-field">
+                <label for="ingLow">Low-Stock Alert At</label>
+                <input id="ingLow" type="number" step="any" min="0" value="100" required />
+              </div>
+              <div class="form-field form-submit">
+                <button class="btn-caramel btn-full" type="submit">+ Add Ingredient</button>
+              </div>
+            </form>
           </div>
 
-          <form id="addIngredientForm" class="inline-add-form">
-            <input id="ingName" type="text" placeholder="Ingredient name (e.g., Oat Milk)" required />
-            <input id="ingStock" type="number" step="any" min="0" placeholder="Current stock" required />
-            <input id="ingUnit" type="text" placeholder="Unit (g, mL, pcs)" required />
-            <input id="ingLow" type="number" step="any" min="0" placeholder="Low threshold" value="100" required />
-            <button class="btn-caramel" type="submit">+ Add Ingredient</button>
-          </form>
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Raw Ingredient Inventory</h2>
+                <p class="subtext">Live stock levels deducted automatically per sale</p>
+              </div>
+            </div>
 
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Ingredient</th>
-                  <th>Current Stock</th>
-                  <th>Unit</th>
-                  <th>Low-Stock Threshold</th>
-                  <th>Status</th>
-                  <th>Quick Stock Actions</th>
-                </tr>
-              </thead>
-              <tbody id="ingredientsTbody"></tbody>
-            </table>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Ingredient</th>
+                    <th>Current Stock</th>
+                    <th>Unit</th>
+                    <th>Low-Stock Threshold</th>
+                    <th>Status</th>
+                    <th>Quick Stock Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ingredientsTbody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
 
-        <!-- MENU ITEMS & RECIPE LINKER -->
-        <div class="panel">
-          <div class="panel-head">
-            <h2>Menu Items & Recipe Linker</h2>
-            <span class="subtext">Link drinks & pastries to raw ingredient quantities</span>
+        <!-- TAB 3: MENU & RECIPES -->
+        <div id="adminTab-menu" class="admin-tab-panel hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Create Menu Item & Link Recipe</h2>
+                <p class="subtext">Define selling price and exact raw ingredient deductions per serving</p>
+              </div>
+            </div>
+
+            <form id="addMenuForm" class="menu-builder">
+              <div class="structured-form grid-3">
+                <div class="form-field">
+                  <label for="menuName">Menu Item Name</label>
+                  <input id="menuName" type="text" placeholder="e.g., Mocha Latte" required />
+                </div>
+                <div class="form-field">
+                  <label for="menuCategory">Category</label>
+                  <select id="menuCategory">
+                    <option value="Coffee">Coffee</option>
+                    <option value="Non-Coffee">Non-Coffee</option>
+                    <option value="Pastries">Pastries</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="menuPrice">Selling Price (₱)</label>
+                  <input id="menuPrice" type="number" step="0.01" min="0" placeholder="e.g., 160.00" required />
+                </div>
+              </div>
+
+              <div class="recipe-box">
+                <div class="structured-form grid-3">
+                  <div class="form-field">
+                    <label for="recipeIngSelect">Select Raw Ingredient</label>
+                    <select id="recipeIngSelect"></select>
+                  </div>
+                  <div class="form-field">
+                    <label for="recipeQtyInput">Quantity per Serving</label>
+                    <input id="recipeQtyInput" type="number" step="any" min="0.1" placeholder="e.g., 18" />
+                  </div>
+                  <div class="form-field form-submit">
+                    <button id="addRecipeStepBtn" class="btn-outline-sm btn-tall" type="button">
+                      + Add Ingredient to Recipe
+                    </button>
+                  </div>
+                </div>
+
+                <div id="draftRecipeChips" class="chip-row">
+                  <span class="subtext">No recipe ingredients linked yet.</span>
+                </div>
+              </div>
+
+              <div class="form-actions-right">
+                <button class="btn-caramel" type="submit">Save Menu Item</button>
+              </div>
+            </form>
           </div>
 
-          <form id="addMenuForm" class="menu-builder">
-            <div class="inline-add-form">
-              <input id="menuName" type="text" placeholder="Menu item name (e.g., Mocha Latte)" required />
-              <select id="menuCategory">
-                <option value="Coffee">Coffee</option>
-                <option value="Non-Coffee">Non-Coffee</option>
-                <option value="Pastries">Pastries</option>
-              </select>
-              <input id="menuPrice" type="number" step="0.01" min="0" placeholder="Selling price (₱)" required />
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Active Cafe Menu & Linked Recipes</h2>
+                <p class="subtext">Items shown here appear immediately on the Barista POS</p>
+              </div>
             </div>
 
-            <div class="inline-add-form">
-              <select id="recipeIngSelect"></select>
-              <input id="recipeQtyInput" type="number" step="any" min="0.1" placeholder="Qty per serving" />
-              <button id="addRecipeStepBtn" class="btn-outline-sm" type="button">+ Add Recipe Ingredient</button>
-              <button class="btn-caramel" type="submit">Save Menu Item</button>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Menu Item</th>
+                    <th>Category</th>
+                    <th>Price</th>
+                    <th>Linked Recipe</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="menuTbody"></tbody>
+              </table>
             </div>
-
-            <div id="draftRecipeChips" class="chip-row">
-              <span class="subtext">No recipe ingredients linked yet.</span>
-            </div>
-          </form>
-
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Menu Item</th>
-                  <th>Category</th>
-                  <th>Price</th>
-                  <th>Linked Recipe</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody id="menuTbody"></tbody>
-            </table>
           </div>
         </div>
-        
-      </div>
+
+        <!-- TAB 4: SECURITY & PIN -->
+        <div id="adminTab-security" class="admin-tab-panel hidden">
+          <div class="panel security-panel">
+            <div class="panel-head">
+              <div>
+                <h2>Manager PIN Security</h2>
+                <p class="subtext">Update the 4–8 digit PIN required to unlock the Manager Portal</p>
+              </div>
+            </div>
+
+            <form id="changePinForm" class="structured-form grid-4">
+              <div class="form-field">
+                <label for="currentPinInput">Current PIN</label>
+                <input id="currentPinInput" type="password" inputmode="numeric" placeholder="••••" required />
+              </div>
+              <div class="form-field">
+                <label for="newPinInput">New PIN (4–8 digits)</label>
+                <input id="newPinInput" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="••••" required />
+              </div>
+              <div class="form-field">
+                <label for="confirmPinInput">Confirm New PIN</label>
+                <input id="confirmPinInput" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="••••" required />
+              </div>
+              <div class="form-field form-submit">
+                <button class="btn-caramel btn-full" type="submit">Update PIN</button>
+              </div>
+            </form>
+          </div>
+        </div>
       </div>
     </section>
   </main>

@@ -158,15 +158,11 @@ app.patch('/api/ingredients/:id/stock', (req, res) => {
 
 app.delete('/api/ingredients/:id', (req, res) => {
   const db = readDB();
-  const inUseBy = db.menu.filter(m =>
-    m.recipe.some(r => r.ingredientId === req.params.id)
-  );
-  if (inUseBy.length > 0) {
-    return res.status(400).json({
-      error: `Cannot delete: used in ${inUseBy.map(m => m.name).join(', ')}`
-    });
-  }
-  db.ingredients = db.ingredients.filter(i => i.id !== req.params.id);
+  db.ingredients = db.ingredients.filter((i) => i.id !== req.params.id);
+  db.menu = db.menu.map((m) => ({
+    ...m,
+    recipe: (m.recipe || []).filter((r) => r.ingredientId !== req.params.id)
+  }));
   writeDB(db);
   res.json({ success: true });
 });

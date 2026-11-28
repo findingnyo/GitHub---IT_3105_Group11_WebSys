@@ -1,5 +1,5 @@
 const API = '/api';
-const STORAGE_KEY = 'kapelytics_vercel_state_v1';
+const STORAGE_KEY = 'kapelytics_vercel_state_v2';
 
 const DEFAULT_LOCAL_DATA = {
   adminPin: '1234',
@@ -10,8 +10,8 @@ const DEFAULT_LOCAL_DATA = {
     { id: 'ing-4', name: 'Caramel Syrup', stock: 220, unit: 'mL', lowThreshold: 250, restockStep: 500, wasteStep: 50 },
     { id: 'ing-5', name: 'Matcha Powder', stock: 200, unit: 'g', lowThreshold: 60, restockStep: 100, wasteStep: 50 },
     { id: 'ing-6', name: 'Paper Cups', stock: 60, unit: 'pcs', lowThreshold: 20, restockStep: 50, wasteStep: 1 },
-    { id: 'ing-7', name: 'Butter Croissant', stock: 10, unit: 'pcs', lowThreshold: 4, restockStep: 10, wasteStep: 1 },
-    { id: 'ing-8', name: 'Chocolate Chip Cookie', stock: 12, unit: 'pcs', lowThreshold: 4, restockStep: 12, wasteStep: 1 }
+    { id: 'ing-7', name: 'Croissant Dough', stock: 10, unit: 'pcs', lowThreshold: 4, restockStep: 10, wasteStep: 1 },
+    { id: 'ing-8', name: 'Cookie Dough', stock: 12, unit: 'pcs', lowThreshold: 4, restockStep: 12, wasteStep: 1 }
   ],
   menu: [
     {
@@ -85,8 +85,8 @@ const state = {
   draftRecipe: [],
   selectedCategory: 'All',
   adminUnlocked: false,
-  useLocalStorage: false,
-  localPin: '1234'
+  activeAdminTab: 'overview',
+  useLocalStorage: false
 };
 
 function cloneDefaults() {
@@ -143,14 +143,13 @@ function calcMaxServings(item) {
   return Number.isFinite(minPossible) ? minPossible : 0;
 }
 
-// --- Local Storage Operations (Used on Vercel / Static Hosting) ---
+// --- Local Storage Operations (Vercel / Static Fallback) ---
 function localOperation(endpoint, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   const body = options.body ? JSON.parse(options.body) : {};
   const db = readLocalDB();
 
   if (endpoint === '/state' && method === 'GET') {
-    state.localPin = db.adminPin || '1234';
     return { ingredients: db.ingredients, menu: db.menu, orders: db.orders };
   }
 
@@ -170,7 +169,6 @@ function localOperation(endpoint, options = {}) {
       throw new Error('New PIN must be 4 to 8 digits.');
     }
     db.adminPin = nextPin;
-    state.localPin = nextPin;
     writeLocalDB(db);
     return { success: true };
   }
@@ -178,7 +176,6 @@ function localOperation(endpoint, options = {}) {
   if (endpoint === '/reset' && method === 'POST') {
     const fresh = cloneDefaults();
     writeLocalDB(fresh);
-    state.localPin = fresh.adminPin;
     return { ingredients: fresh.ingredients, menu: fresh.menu, orders: fresh.orders };
   }
 
@@ -209,12 +206,12 @@ function localOperation(endpoint, options = {}) {
 
   const ingDelMatch = endpoint.match(/^\/ingredients\/([^/]+)$/);
   if (ingDelMatch && method === 'DELETE') {
-    const ingId = ingDelMatch[1];
-    const usedIn = db.menu.filter((m) => m.recipe.some((r) => r.ingredientId === ingId));
-    if (usedIn.length > 0) {
-      throw new Error(`Cannot delete: still used in ${usedIn.map((m) => m.name).join(', ')}.`);
-    }
+    const ingId = decodeURIComponent(ingDelMatch[1]);
     db.ingredients = db.ingredients.filter((i) => i.id !== ingId);
+    db.menu = db.menu.map((m) => ({
+      ...m,
+      recipe: (m.recipe || []).filter((r) => r.ingredientId !== ingId)
+    }));
     writeLocalDB(db);
     return { success: true };
   }
@@ -234,7 +231,8 @@ function localOperation(endpoint, options = {}) {
 
   const menuDelMatch = endpoint.match(/^\/menu\/([^/]+)$/);
   if (menuDelMatch && method === 'DELETE') {
-    db.menu = db.menu.filter((m) => m.id !== menuDelMatch[1]);
+    const menuId = decodeURIComponent(menuDelMatch[1]);
+    db.menu = db.menu.filter((m) => m.id !== menuId);
     writeLocalDB(db);
     return { success: true };
   }
@@ -335,7 +333,6 @@ async function request(url, options = {}) {
     }
     return data;
   } catch (err) {
-    // Only fall back to localStorage on network/static-host errors, not business validation errors
     if (
       url === '/state' ||
       err.message.includes('Failed to fetch') ||
@@ -356,27 +353,38 @@ async function syncFromServer() {
     state.menu = data.menu || [];
     state.orders = data.orders || [];
     renderAll();
-    if (state.useLocalStorage) {
-      showBanner('Running on static/Vercel mode using browser localStorage.');
-    }
   } catch (err) {
     showBanner(`Connection error: ${err.message}`, true);
   }
 }
 
-// --- View Switching & Admin PIN ---
+// --- View Switching, Admin Sub-Tabs & PIN ---
 function switchTab(tab) {
   const isAdmin = tab === 'admin';
-  document.getElementById('tabPos').classList.toggle('active', !isAdmin);
-  document.getElementById('tabAdmin').classList.toggle('active', isAdmin);
+  const roleSelect = document.getElementById('roleSelect');
+  if (roleSelect) roleSelect.value = isAdmin ? 'admin' : 'pos';
+
   document.getElementById('posView').classList.toggle('hidden', isAdmin);
   document.getElementById('adminView').classList.toggle('hidden', !isAdmin);
 
   if (isAdmin) {
     document.getElementById('adminLockCard').classList.toggle('hidden', state.adminUnlocked);
     document.getElementById('adminContent').classList.toggle('hidden', !state.adminUnlocked);
-    if (state.adminUnlocked) renderAdmin();
+    if (state.adminUnlocked) {
+      switchAdminSubTab(state.activeAdminTab);
+      renderAdmin();
+    }
   }
+}
+
+function switchAdminSubTab(subTab) {
+  state.activeAdminTab = subTab;
+  document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.adminTab === subTab);
+  });
+  document.querySelectorAll('.admin-tab-panel').forEach((panel) => {
+    panel.classList.toggle('hidden', panel.id !== `adminTab-${subTab}`);
+  });
 }
 
 async function handleUnlock(e) {
@@ -391,11 +399,19 @@ async function handleUnlock(e) {
     pinInput.value = '';
     document.getElementById('adminLockCard').classList.add('hidden');
     document.getElementById('adminContent').classList.remove('hidden');
+    switchAdminSubTab(state.activeAdminTab);
     renderAdmin();
     showBanner('Manager Portal unlocked.');
   } catch (err) {
     showBanner(err.message, true);
   }
+}
+
+function handleLockAdmin() {
+  state.adminUnlocked = false;
+  document.getElementById('adminContent').classList.add('hidden');
+  document.getElementById('adminLockCard').classList.remove('hidden');
+  showBanner('Manager Portal locked.');
 }
 
 async function handleChangePin(e) {
@@ -427,7 +443,6 @@ async function handleChangePin(e) {
 }
 
 async function handleResetSampleData() {
-  if (!confirm('Reset all ingredients, menu items, and sales back to default sample data?')) return;
   try {
     const data = await request('/reset', { method: 'POST' });
     state.ingredients = data.ingredients;
@@ -539,7 +554,7 @@ async function handleAddIngredient(e) {
 
 async function adjustStock(id, delta) {
   try {
-    await request(`/ingredients/${id}/stock`, {
+    await request(`/ingredients/${encodeURIComponent(id)}/stock`, {
       method: 'PATCH',
       body: JSON.stringify({ delta })
     });
@@ -554,20 +569,6 @@ async function deleteIngredient(id) {
   if (!ing) return;
 
   try {
-    if (state.useLocalStorage) {
-      const db = readLocalDB();
-      db.ingredients = db.ingredients.filter((i) => i.id !== id);
-      db.menu = db.menu.map((m) => ({
-        ...m,
-        recipe: (m.recipe || []).filter((r) => r.ingredientId !== id)
-      }));
-      writeLocalDB(db);
-      state.draftRecipe = state.draftRecipe.filter((r) => r.ingredientId !== id);
-      await syncFromServer();
-      showBanner(`Deleted "${ing.name}".`);
-      return;
-    }
-
     await request(`/ingredients/${encodeURIComponent(id)}`, { method: 'DELETE' });
     state.draftRecipe = state.draftRecipe.filter((r) => r.ingredientId !== id);
     await syncFromServer();
@@ -646,7 +647,6 @@ async function deleteMenuItem(id) {
 
 // --- Admin Transactions ---
 async function voidOrder(id) {
-  if (!confirm(`Void order ${id} and restore raw stock?`)) return;
   try {
     await request(`/orders/${encodeURIComponent(id)}/void`, { method: 'POST' });
     await syncFromServer();
@@ -657,7 +657,6 @@ async function voidOrder(id) {
 }
 
 async function clearHistory() {
-  if (!confirm('Clear all transactions, including voided ones?')) return;
   try {
     await request('/orders', { method: 'DELETE' });
     await syncFromServer();
@@ -772,6 +771,10 @@ function renderAdmin() {
   document.getElementById('kpiOrders').textContent = String(completed.length);
   document.getElementById('kpiLowStock').textContent = String(lowAlerts);
 
+  const badge = document.getElementById('lowStockBadge');
+  badge.textContent = String(lowAlerts);
+  badge.classList.toggle('hidden', lowAlerts === 0);
+
   renderTopSelling(completed);
   renderOrdersTable();
   renderIngredientsTable();
@@ -849,6 +852,11 @@ function renderOrdersTable() {
 
 function renderIngredientsTable() {
   const tbody = document.getElementById('ingredientsTbody');
+  if (state.ingredients.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="empty-cell">No raw ingredients recorded yet.</td></tr>';
+    return;
+  }
+
   tbody.innerHTML = state.ingredients
     .map((ing) => {
       const isLow = Number(ing.stock) <= Number(ing.lowThreshold);
@@ -877,6 +885,10 @@ function renderIngredientsTable() {
 
 function renderRecipeSelect() {
   const select = document.getElementById('recipeIngSelect');
+  if (state.ingredients.length === 0) {
+    select.innerHTML = '<option value="">No ingredients available</option>';
+    return;
+  }
   select.innerHTML = state.ingredients
     .map((ing) => `<option value="${ing.id}">${ing.name} (${ing.unit})</option>`)
     .join('');
@@ -903,6 +915,11 @@ function renderDraftChips() {
 
 function renderMenuTable() {
   const tbody = document.getElementById('menuTbody');
+  if (state.menu.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="empty-cell">No menu items yet.</td></tr>';
+    return;
+  }
+
   tbody.innerHTML = state.menu
     .map((item) => {
       const recipeList = (item.recipe || [])
@@ -918,7 +935,7 @@ function renderMenuTable() {
           <td><strong>${item.name}</strong></td>
           <td>${item.category}</td>
           <td><strong>${peso(item.price)}</strong></td>
-          <td class="subtext">${recipeList}</td>
+          <td class="subtext">${recipeList || 'No recipe linked'}</td>
           <td>
             <button class="btn-danger-pill" type="button" onclick="deleteMenuItem('${item.id}')">Delete</button>
           </td>
@@ -929,12 +946,18 @@ function renderMenuTable() {
 }
 
 // --- Events ---
-document.getElementById('tabPos').addEventListener('click', () => switchTab('pos'));
-document.getElementById('tabAdmin').addEventListener('click', () => switchTab('admin'));
+document.getElementById('roleSelect').addEventListener('change', (e) => {
+  switchTab(e.target.value);
+});
 document.getElementById('resetDataBtn').addEventListener('click', handleResetSampleData);
 document.getElementById('bannerClose').addEventListener('click', hideBanner);
 document.getElementById('pinForm').addEventListener('submit', handleUnlock);
+document.getElementById('lockAdminBtn').addEventListener('click', handleLockAdmin);
 document.getElementById('changePinForm')?.addEventListener('submit', handleChangePin);
+
+document.querySelectorAll('.admin-tab-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchAdminSubTab(btn.dataset.adminTab));
+});
 
 document.getElementById('categoryTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('.cat-btn');
